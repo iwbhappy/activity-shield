@@ -16,16 +16,19 @@ function renderFeatures() {
   const flags = siteScope && own ? settings.sites[host] : settings.defaults;
   for (const id of FEATURE_IDS) $(`feature-${id}`).checked = flags[id];
   $("profile-note").textContent = siteScope ? own
-    ? "Задан отдельный профиль этого домена. Он не распространяется на поддомены."
-    : "Сейчас используются общие настройки. Сохранение создаст профиль только этого домена."
-    : "Эти настройки действуют на сайты без собственного профиля и вне белого списка.";
+    ? "Задан отдельный профиль для точного имени этого домена."
+    : "Сохраните настройки, чтобы создать профиль текущего домена."
+    : settings.profileOnly ? "Общие настройки служат начальным набором при создании профиля."
+      : "Эти настройки действуют на сайты без собственного профиля и вне белого списка.";
   $("reset-features").hidden = !siteScope || !own;
+  $("reset-features").textContent = settings.profileOnly ? "Удалить профиль сайта" : "Использовать общие настройки";
 }
 function renderStatus() {
   $("current-host").textContent = host || "Откройте сайт HTTP(S) и разрешите расширению доступ к нему.";
   const labels = {
     loaded: "Скрипты защиты загружены.",
     reload: "Нужна перезагрузка: настройки и загруженная защита различаются.",
+    "out-of-scope": "Для этого домена нет профиля. После смены режима перезагрузите вкладку.",
     "no-access": "Нет доступа для проверки страницы. Разрешите доступ к сайту в настройках браузера.",
     unavailable: "Эту страницу проверить нельзя: служебная страница или нет доступа к её адресу."
   };
@@ -35,15 +38,16 @@ function renderStatus() {
     : labels[status.state] || "Не удалось определить состояние.";
   const applied = status?.applied && FEATURES.filter(({ id }) => status.applied[id]).map(({ label }) => label);
   $("applied-summary").textContent = applied?.length ? `Отмечены как загруженные: ${applied.join(", ")}.` : "";
-  $("reload-tab").hidden = !host || !status?.reloadRequired;
+  $("reload-tab").hidden = !host || !(status?.reloadRequired || status?.state === "out-of-scope");
   $("grant-access").hidden = !host || status?.state !== "no-access";
 }
 function render() {
   if (!settings) return;
   const rule = host && matchingRule(host, settings.allowlist);
+  $("profile-only").checked = settings.profileOnly;
   $("pause-protection").textContent = settings.enabled ? "Пауза на всех сайтах" : "Возобновить защиту";
   $("pause-protection").setAttribute("aria-pressed", String(!settings.enabled));
-  $("toggle-site").textContent = rule ? "Убрать правило и включить защиту" : "Отключить защиту на этом домене";
+  $("toggle-site").textContent = rule ? "Убрать исключение для домена" : "Отключить защиту на этом домене";
   $("allowlist").replaceChildren();
   for (const entry of settings.allowlist) {
     const row = document.createElement("li"), name = document.createElement("span"), remove = document.createElement("button");
@@ -97,6 +101,7 @@ for (const feature of FEATURES) {
   label.append(input, text, note); $("features").append(label);
 }
 $("feature-scope").addEventListener("change", renderFeatures);
+$("profile-only").addEventListener("change", (event) => mutate("scope:set", { profileOnly: event.target.checked }));
 $("save-features").addEventListener("click", () => mutate("profile:set", { scope: $("feature-scope").value, host, features: flagsFromForm() }));
 $("reset-features").addEventListener("click", () => mutate("profile:reset", { host }));
 $("compatible-profile").addEventListener("click", () => {
@@ -142,7 +147,8 @@ $("import-file").addEventListener("change", async () => {
     const text = await file.text();
     const imported = parseSettingsImport(text);
     pendingImport = text;
-    $("import-preview").textContent = `Будут заменены все настройки: исключений ${imported.allowlist.length}, профилей ${Object.keys(imported.sites).length}. Общая защита ${imported.enabled ? "включена" : "на паузе"}.`;
+    const scope = imported.profileOnly ? "Только сайты с профилем." : "Все сайты вне белого списка.";
+    $("import-preview").textContent = `Будут заменены все настройки: исключений ${imported.allowlist.length}, профилей ${Object.keys(imported.sites).length}. Защита ${imported.enabled ? "включена" : "на паузе"}. ${scope}`;
     $("apply-import").hidden = false; $("cancel-import").hidden = false;
   } catch (error) { clearImport(); $("import-preview").textContent = error.message; }
 });

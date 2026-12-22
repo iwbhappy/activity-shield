@@ -1,21 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeHost, normalizeList, matchingRule, excludePatterns } from "../extension/settings.js";
-import { DEFAULT_FEATURES, FEATURE_IDS, defaultSettings, normalizeSettings, effectiveFeatures,
+import { DEFAULT_FEATURES, FEATURE_IDS, SETTINGS_SCHEMA, defaultSettings, normalizeSettings, effectiveFeatures,
   registrationGroups, featureMask, exportSettings, parseSettingsImport } from "../extension/settings.js";
 import { diagnosticReport } from "../extension/diagnostics.js";
 
 test("Viewport migration preserves schema-2 backups, allowlist and disabled profiles", () => {
   const legacy = defaultSettings([]);
   legacy.schemaVersion = 2;
+  delete legacy.profileOnly;
   delete legacy.defaults.viewport;
   legacy.sites["off.test"] = Object.fromEntries(Object.keys(legacy.defaults).map((id) => [id, false]));
   const next = normalizeSettings(legacy);
-  assert.equal(next.schemaVersion, 3);
+  assert.equal(next.schemaVersion, SETTINGS_SCHEMA);
+  assert.equal(next.profileOnly, false);
   assert.equal(next.defaults.viewport, true);
   assert.equal(next.sites["off.test"].viewport, false);
   assert.deepEqual(next.allowlist, []);
   assert.deepEqual(parseSettingsImport(JSON.stringify({ format: "activity-shield-settings", formatVersion: 1, settings: legacy })), next);
+});
+
+test("Profile-only scope matches exact configured hosts and honors exclusions", () => {
+  const legacy = defaultSettings(["excluded.test"]);
+  legacy.schemaVersion = 3;
+  delete legacy.profileOnly;
+  legacy.sites["chosen.test"] = { ...DEFAULT_FEATURES };
+  legacy.sites["child.excluded.test"] = { ...DEFAULT_FEATURES };
+  const settings = normalizeSettings(legacy);
+  assert.equal(settings.profileOnly, false, "Existing installs keep their previous scope");
+  settings.profileOnly = true;
+  assert.deepEqual(registrationGroups(settings).map(({ matches }) => matches), [["*://chosen.test/*"]]);
+  assert.deepEqual(effectiveFeatures(settings, "chosen.test"), DEFAULT_FEATURES);
+  for (const host of ["child.chosen.test", "unrelated.test", "child.excluded.test"]) {
+    assert.ok(Object.values(effectiveFeatures(settings, host)).every((flag) => !flag));
+  }
+  assert.deepEqual(parseSettingsImport(exportSettings(settings)), settings);
 });
 
 test("Allowlist normalizes URLs and IDNs without accepting browser match patterns", () => {

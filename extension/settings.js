@@ -1,7 +1,7 @@
 export const DEFAULT_ALLOWLIST = ["web.whatsapp.com"];
 export const SCRIPT_ID = "activity-shield";
 export const REGISTRATION_PREFIX = "activity-shield-v2-";
-export const SETTINGS_SCHEMA = 3;
+export const SETTINGS_SCHEMA = 4;
 export const MAX_BACKUP_SIZE = 1_000_000;
 export const FEATURES = [
   { id: "presence", label: "Видимость и фокус", detail: "Сайт получает visible / true при переключении вкладки или приложения.", default: true },
@@ -58,10 +58,10 @@ export function normalizeFeatures(value) {
   return Object.fromEntries(FEATURE_IDS.map((key) => [key, value[key]]));
 }
 export function defaultSettings(allowlist = DEFAULT_ALLOWLIST) {
-  return { schemaVersion: SETTINGS_SCHEMA, enabled: true, defaults: { ...DEFAULT_FEATURES }, allowlist: normalizeList(allowlist), sites: {} };
+  return { schemaVersion: SETTINGS_SCHEMA, enabled: true, profileOnly: false, defaults: { ...DEFAULT_FEATURES }, allowlist: normalizeList(allowlist), sites: {} };
 }
 export function normalizeSettings(value) {
-  onlyKeys(value, ["schemaVersion", "enabled", "defaults", "allowlist", "sites"]);
+  onlyKeys(value, ["schemaVersion", "enabled", "profileOnly", "defaults", "allowlist", "sites"]);
   if (value.schemaVersion === 2) {
     const legacyIds = FEATURE_IDS.filter((id) => id !== "viewport");
     const migrate = (flags) => {
@@ -70,26 +70,33 @@ export function normalizeSettings(value) {
       return { ...flags, viewport: legacyIds.some((id) => flags[id]) };
     };
     if (!record(value.sites)) throw new Error("Неверный формат профилей.");
-    return normalizeSettings({ ...value, schemaVersion: SETTINGS_SCHEMA, defaults: migrate(value.defaults),
+    return normalizeSettings({ ...value, schemaVersion: 3, defaults: migrate(value.defaults),
       sites: Object.fromEntries(Object.entries(value.sites).map(([host, flags]) => [host, migrate(flags)])) });
   }
+  if (value.schemaVersion === 3) {
+    return normalizeSettings({ ...value, schemaVersion: SETTINGS_SCHEMA, profileOnly: false });
+  }
   if (value.schemaVersion !== SETTINGS_SCHEMA || typeof value.enabled !== "boolean") throw new Error("Неподдерживаемая версия настроек.");
+  if (typeof value.profileOnly !== "boolean") throw new Error("Неверная область применения защиты.");
   if (!record(value.sites) || Object.keys(value.sites).length > 500) throw new Error("Допустимо до 500 профилей сайтов.");
   const entries = Object.entries(value.sites).map(([key, flags]) => [normalizeHost(key), normalizeFeatures(flags)]);
   if (new Set(entries.map(([host]) => host)).size !== entries.length) throw new Error("Повторяющиеся домены профилей.");
-  return { schemaVersion: SETTINGS_SCHEMA, enabled: value.enabled, defaults: normalizeFeatures(value.defaults),
+  return { schemaVersion: SETTINGS_SCHEMA, enabled: value.enabled, profileOnly: value.profileOnly, defaults: normalizeFeatures(value.defaults),
     allowlist: normalizeList(value.allowlist), sites: Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))) };
 }
 export function effectiveFeatures(settings, host) {
-  if (!settings.enabled || matchingRule(host, settings.allowlist)) return Object.fromEntries(FEATURE_IDS.map((id) => [id, false]));
-  return { ...(Object.hasOwn(settings.sites, host) ? settings.sites[host] : settings.defaults) };
+  const hasProfile = Object.hasOwn(settings.sites, host);
+  if (!settings.enabled || matchingRule(host, settings.allowlist) || (settings.profileOnly && !hasProfile)) {
+    return Object.fromEntries(FEATURE_IDS.map((id) => [id, false]));
+  }
+  return { ...(hasProfile ? settings.sites[host] : settings.defaults) };
 }
 export function featureMask(flags) {
   return FEATURE_IDS.reduce((mask, id, index) => mask | (flags[id] ? 1 << index : 0), 0);
 }
 export function registrationGroups(settings) {
   if (!settings.enabled) return [];
-  const defaultMask = featureMask(settings.defaults);
+  const defaultMask = settings.profileOnly ? 0 : featureMask(settings.defaults);
   const exclusions = excludePatterns(settings.allowlist);
   const overrides = Object.entries(settings.sites).filter(([host, flags]) => !matchingRule(host, settings.allowlist) && featureMask(flags) !== defaultMask);
   const groups = new Map();

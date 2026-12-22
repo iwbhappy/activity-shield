@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_FEATURES, FEATURE_IDS } from "../extension/settings.js";
+import { DEFAULT_FEATURES, FEATURE_IDS, SETTINGS_SCHEMA } from "../extension/settings.js";
 
 export async function verifyControlPlane({ extensionRead, pageRead, navigate, startFullscreen, importUI, exportUI, tabId, url }) {
   const call = async (type, values = {}, expected = true) => {
@@ -13,6 +13,22 @@ export async function verifyControlPlane({ extensionRead, pageRead, navigate, st
   try {
     console.log("Control-plane: checking applied status and compatible profile");
     assert.equal((await status()).state, "loaded", "Status confirms applied scripts in the actual HTTP document");
+    await call("profile:set", { scope: "site", host, features: DEFAULT_FEATURES });
+    await call("scope:set", { profileOnly: true });
+    const registrations = await extensionRead(() => (globalThis.browser ?? globalThis.chrome).scripting.getRegisteredContentScripts());
+    assert.equal(registrations.length, 2);
+    for (const script of registrations) {
+      assert.deepEqual(script.matches, [`*://${host}/*`]);
+      assert.ok(!script.allFrames, "A selected origin embedded in another site must not receive protection");
+      assert.ok(!script.matchOriginAsFallback, "Only the selected HTTP(S) page is in scope");
+    }
+    await navigate(url);
+    assert.equal((await status()).state, "loaded");
+    await navigate(url.replace("127.0.0.1", "localhost"));
+    assert.equal((await status()).state, "out-of-scope");
+    assert.ok((await pageRead(() => { getSelection().selectAllChildren(document.getElementById("sample-text")); return String(getSelection()); })).length > 10);
+    await call("settings:import", { text: original.text });
+    await navigate(url);
     const compatible = { ...DEFAULT_FEATURES, selection: false, fullscreen: false };
     await call("profile:set", { scope: "site", host, features: compatible });
     assert.equal((await status()).state, "reload", "A settings change does not falsely claim to undo the existing page");
@@ -91,7 +107,7 @@ export async function verifyControlPlane({ extensionRead, pageRead, navigate, st
     const migrated = (await call("settings:get")).settings;
     assert.deepEqual(migrated.allowlist, ["legacy.example"]);
     assert.deepEqual(migrated.defaults, DEFAULT_FEATURES);
-    assert.equal(migrated.schemaVersion, 3);
+    assert.equal(migrated.schemaVersion, SETTINGS_SCHEMA);
     assert.equal(await extensionRead(async () => (await (globalThis.browser ?? globalThis.chrome).scripting.getRegisteredContentScripts())
       .some(({ id }) => id === "activity-shield")), false, "Upgrade removes the old monolithic registration");
   } finally {

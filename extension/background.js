@@ -24,7 +24,7 @@ async function readSettings() {
 async function register(settings) {
   const planned = registrationGroups(settings).flatMap((group) => {
     const common = { matches: group.matches, excludeMatches: group.excludeMatches,
-      runAt: "document_start", allFrames: true, matchOriginAsFallback: true, persistAcrossSessions: true };
+      runAt: "document_start", allFrames: !settings.profileOnly, matchOriginAsFallback: !settings.profileOnly, persistAcrossSessions: true };
     return [
       { ...common, id: `${REGISTRATION_PREFIX}main-${group.mask}`, world: "MAIN",
         js: group.features.map((id) => `protections/${id}.js`) },
@@ -73,6 +73,9 @@ async function inspectTab(tabId, settings = null) {
     host = normalizeHost(tab.url);
   } catch { return { state: "unavailable", reloadRequired: false }; }
   const wanted = effectiveFeatures(config, host);
+  if (config.profileOnly && !Object.hasOwn(config.sites, host)) {
+    return { state: "out-of-scope", host, wanted, reloadRequired: false };
+  }
   let granted = false;
   try {
     const address = new URL(tab.url);
@@ -115,7 +118,7 @@ async function inspectTab(tabId, settings = null) {
 }
 async function badge(tabId, status) {
   if (!Number.isInteger(tabId) || tabId < 0) return;
-  const values = { loaded: ["ON", "#167345"], off: ["OFF", "#64748b"], reload: ["R", "#a15c00"],
+  const values = { loaded: ["ON", "#167345"], off: ["OFF", "#64748b"], "out-of-scope": ["OFF", "#64748b"], reload: ["R", "#a15c00"],
     "no-access": ["?", "#64748b"], unavailable: ["", "#64748b"] };
   const [text, color] = values[status.state] || values.unavailable;
   try {
@@ -162,6 +165,9 @@ async function handle(message) {
   } else if (message.type === "protection:set") {
     if (typeof message.enabled !== "boolean") throw new Error("Неверное состояние паузы.");
     next.enabled = message.enabled;
+  } else if (message.type === "scope:set") {
+    if (typeof message.profileOnly !== "boolean") throw new Error("Неверная область применения защиты.");
+    next.profileOnly = message.profileOnly;
   } else if (message.type === "settings:import") {
     next = parseSettingsImport(message.text);
   } else throw new Error("Неизвестная команда.");

@@ -7,7 +7,7 @@ export function diagnosticReport({ version, browser, settings, status }) {
   return {
     format: "activity-shield-diagnostics", formatVersion: 1,
     extensionVersion: version, browser: { name: browser.name, version: browser.version },
-    settings: { enabled: settings.enabled, defaults: flags(settings.defaults),
+    settings: { enabled: settings.enabled, profileOnly: settings.profileOnly, defaults: flags(settings.defaults),
       allowlistCount: settings.allowlist.length, siteProfileCount: Object.keys(settings.sites).length },
     page: { state: status.state, reloadRequired: Boolean(status.reloadRequired),
       permissionGranted: Boolean(status.granted), loadedVersion: status.loadedVersion || null,

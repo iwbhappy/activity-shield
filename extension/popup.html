@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-  <small>УЧЕБНЫЙ ПРОЕКТ · 1.1.2</small>
+  <small>УЧЕБНЫЙ ПРОЕКТ · 1.1.3</small>
   <h1>Activity Shield</h1>
   <p id="current-host">Определение сайта…</p>
   <p id="site-state" role="status">Проверка загрузки защиты…</p>
@@ -25,10 +25,12 @@
 
   <details>
     <summary>Настройки защиты</summary>
+    <label><input id="profile-only" type="checkbox" disabled> Только сайты с отдельным профилем</label>
+    <p class="note">В этом режиме защита работает в основных страницах доменов, для которых сохранён отдельный профиль.</p>
     <label for="feature-scope">Применить настройки</label>
     <select id="feature-scope">
       <option value="site">Только к текущему домену</option>
-      <option value="default">По умолчанию для остальных сайтов</option>
+      <option value="default">Общие настройки</option>
     </select>
     <p id="profile-note" class="note"></p>
     <div class="actions">

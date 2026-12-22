@@ -1,8 +1,8 @@
 # GitHub и распространение сборки Chromium
 
-Текущая версия исходников — 1.1.2. Репозиторий: [iwbhappy/activity-shield](https://github.com/iwbhappy/activity-shield). Готовые файлы опубликованных версий доступны в [GitHub Releases](https://github.com/iwbhappy/activity-shield/releases). Публикация в Chrome Web Store пока не выполнена.
+Текущая версия [исходников](https://github.com/iwbhappy/activity-shield) — 1.1.3. В [GitHub Releases](https://github.com/iwbhappy/activity-shield/releases) доступны отдельные ZIP-архивы для Chromium и Firefox. Публикация в Chrome Web Store пока не выполнена.
 
-**Firefox:** [установка из Mozilla Add-ons](https://addons.mozilla.org/ru/firefox/addon/activity-shield-%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D1%8B%D0%B9-%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82/). В GitHub-релизах распространяется Chromium ZIP; постоянную Firefox-установку удобнее получать из каталога Mozilla.
+Для постоянной установки в Firefox используйте [Mozilla Add-ons](https://addons.mozilla.org/ru/firefox/addon/activity-shield-%D1%83%D1%87%D0%B5%D0%B1%D0%BD%D1%8B%D0%B9-%D0%BF%D1%80%D0%BE%D0%B5%D0%BA%D1%82/). Архив Firefox на GitHub предназначен для разработки и отправки на подпись в Mozilla.
 
 ## Установка по ссылке с автоматическими обновлениями
 
